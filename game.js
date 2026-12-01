@@ -2873,8 +2873,8 @@
     // 적응형 해상도 (2초에 한 번만 조정)
     if (!scaleFrozen && now - lastScaleCheck > 3500) {
       lastScaleCheck = now;
-      if (fps < 55 && renderScale > 0.72) {
-        renderScale = Math.max(0.72, renderScale - 0.08);
+      if (fps < 55 && renderScale > 0.65) {
+        renderScale = Math.max(0.65, renderScale - 0.08);
         goodChecks = 0;
         resize();
       } else if (fps > 59.4 && renderScale < 1) {
