@@ -348,6 +348,8 @@
       explodeTimer: 0,
       siren: 0,
       light: 0,
+      // 렌더용 상태 (game.js 가 읽는다)
+      brakeVis: 0, revVis: 0, throttleVis: 0, drift: 0, exTimer: 0,
       lastImpact: -1,
       aiState: null,
       armorTires: 0
@@ -384,6 +386,7 @@
       bullets: [],
       fx: [],
       marks: [],
+      scorches: [],
       spikes: [],
       pickups: city.pickups.map((p) => Object.assign({}, p)),
       events: [],

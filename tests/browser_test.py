@@ -7,7 +7,8 @@
   · 키보드 조작(이동 · 탑승 · 주행 · 사격) 실제 동작
   · 수배(Wanted) 발동과 경찰 추격 · HUD 별 표시
   · 정비소 수배 해제, 모바일 터치 UI 전환
-  · 스크린샷 저장(browser/gta2_preview.png, gta2-arcade/preview.png)
+  · 렌더 성능(프레임레이트 · 적응형 해상도) 확인
+  · 스크린샷 저장(browser/gta2_v2_preview.png, gta2-arcade/preview.png)
 
 사용: python3 tests/browser_test.py
 """
@@ -20,7 +21,8 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = 'file://' + os.path.join(ROOT, 'index.html')
 SHOT_DIR = '/workspace/browser'
-SHOT1 = os.path.join(SHOT_DIR, 'gta2_preview.png')
+SHOT1 = os.path.join(SHOT_DIR, 'gta2_v2_preview.png')
+SHOT1_ALT = os.path.join(SHOT_DIR, 'gta2_preview.png')
 SHOT2 = os.path.join(ROOT, 'preview.png')
 
 results = []
@@ -213,14 +215,17 @@ def main():
         page.click('#btn-touch')
 
         print('\n▶ 렌더링 / 60fps 루프')
-        # 스크린샷 연출: 시내 도로에서 경찰 추격을 받으며 주행하는 장면
+        # 스크린샷 연출: 네온 간판이 가장 많은 시내 블록에서 경찰 추격 + 폭발 + 드리프트
         page.evaluate("""() => {
           const G = __GTA.engine, st = __GTA.state;
-          // 시내(건물 밀집) 가로 도로로 이동
-          const b = st.city.blocks[2 * st.city.grid + 2];
-          const x = b.x + st.city.block * 0.5, y = b.y + st.city.block + 60;
-          // 체력/차량 상태 정리 (없으면 스포츠카에 태운다)
-          st.player.health = st.player.maxHealth;
+          let best = null, score = -1;
+          for (const b of st.city.blocks) {
+            if (b.kind !== 'city') continue;
+            const sc = b.buildings.filter((x) => x.neon).length * 3 + b.buildings.length;
+            if (sc > score) { score = sc; best = b; }
+          }
+          const x = best.x + st.city.block * 0.5, y = best.y + st.city.block + 60;
+          st.player.health = st.player.maxHealth = 5000;
           st.player.armor = 60;
           st.player.dead = false; st.player.deadTimer = 0;
           let v = G.playerVehicle(st);
@@ -230,42 +235,82 @@ def main():
             st.vehicles.push(v);
             st.player.vehicleId = v.id;
           }
+          v.color = '#ff3ea5';
           v.hp = v.maxHp; v.burning = 0; v.explodeTimer = 0;
-          v.x = x; v.y = y; v.angle = 0; v.vx = 210; v.vy = 0; v.speed = 210;
+          v.x = x; v.y = y; v.angle = 0; v.vx = 250; v.vy = 0; v.speed = 250;
           st.player.x = x; st.player.y = y;
-          st.camera.x = x; st.camera.y = y; st.camera.zoom = 0.86;
-          // 수배 ★3 상태 + 뒤쫓는 경찰 2대 (연출용으로 기존 경찰/증원은 정리)
+          st.camera.x = x; st.camera.y = y; st.camera.zoom = 0.9;
           st.wanted.heat = 210; G.syncLevel(st);
           st.wanted.noReinforcements = true;
-          st.wanted.barricadeTimer = 999;   // 연출 중 스파이크 제거
+          st.wanted.barricadeTimer = 999;
           st.spikes.length = 0;
-          // 연출 지점 주변을 정리(차 겹침 방지) 후 경찰만 새로 배치
-          st.vehicles = st.vehicles.filter((o) => o === v || G.dist(o.x, o.y, x, y) > 260);
+          st.vehicles = st.vehicles.filter((o) => o === v || G.dist(o.x, o.y, x, y) > 300);
           st.vehicles = st.vehicles.filter((o) => o.kind !== 'police');
           v.puncture = 0; v.armorTires = 0;
           for (let i = 0; i < 2; i++) {
-            const cop = G.makeVehicle(i === 1 ? 'interceptor' : 'police', x - 430 - i * 190, y + (i ? 58 : -58), 0, 'police');
+            const cop = G.makeVehicle(i === 1 ? 'interceptor' : 'police', x - 330 - i * 170, y + (i ? 66 : -66), 0, 'police');
             cop.ai = 'chase'; cop.driver = 'npc'; cop.siren = 1;
-            cop.vx = 300; cop.vy = 0;
-            cop.throttle = 0;
+            cop.vx = 280;
             st.vehicles.push(cop);
           }
+          // 거리 연출: 택시 · 트럭
+          const tx = G.makeVehicle('taxi', x + 240, y - 130, 1.6, 'civil');
+          tx.driver = 'npc'; tx.ai = 'parked'; st.vehicles.push(tx);
+          const tk = G.makeVehicle('truck', x - 190, y + 140, -1.6, 'civil');
+          tk.driver = 'npc'; tk.ai = 'parked'; st.vehicles.push(tk);
         }""")
         page.keyboard.down('ArrowUp')
-        page.wait_for_timeout(1100)   # 아직 가속 중일 때 찍는다
+        page.wait_for_timeout(700)
+        # 폭발 · 점수 텍스트를 마지막 순간에 터뜨린다 (도로 위에서)
+        page.evaluate("""() => {
+          const G = __GTA.engine, st = __GTA.state;
+          const p = G.nearestRoadPoint(st.city, st.player.x + 420, st.player.y - 120);
+          G.explode(st, p.x, p.y + 30, 150, 25, true);
+          for (let i = 0; i < 4; i++) {
+            st.bullets.push({ x: st.player.x + 30 + i * 34, y: st.player.y - 4, vx: 920, vy: 0,
+              life: 1.0, dmg: 15, owner: 'player', explosive: false, weapon: 'pistol', angle: 0 });
+          }
+          G.addMoney(st, 200);
+          st.combo.timer = 3.6; st.combo.mult = 4;
+        }""")
+        page.wait_for_timeout(140)
 
         shot_state = page.evaluate('''() => {
           const st = __GTA.state, v = __GTA.engine.playerVehicle(st);
           return {dead: st.player.dead, lvl: st.wanted.level, inCar: !!st.player.vehicleId,
                   car: v && v.type, speed: v && Math.round(v.speed), punct: v && +(v.puncture||0).toFixed(1),
                   hp: v && Math.round(v.hp), up: st.input.up, x: v && Math.round(v.x), y: v && Math.round(v.y),
-                  camx: Math.round(st.camera.x), camy: Math.round(st.camera.y)};
+                  camx: Math.round(st.camera.x), camy: Math.round(st.camera.y), fx: st.fx.length,
+                  canvasW: document.getElementById('game').width, scale: __GTA.getScale()};
         }''')
         check(not shot_state['dead'] and shot_state['inCar'], '스크린샷 장면 상태(주행 중·수배)', json.dumps(shot_state))
+        # 스크린샷은 최대 해상도로 고정
+        page.evaluate('__GTA.freezeScale(true)')
+        page.wait_for_timeout(80)
         page.screenshot(path=SHOT1)
+        page.screenshot(path=SHOT1_ALT)
         page.screenshot(path=SHOT2)
         page.keyboard.up('ArrowUp')
+        page.evaluate('__GTA.freezeScale(false)')
         check(os.path.exists(SHOT1) and os.path.getsize(SHOT1) > 20000, '스크린샷 저장', SHOT1 + ' (%d bytes)' % os.path.getsize(SHOT1))
+
+        # 프레임레이트 (게임 루프가 실제로 기록한 프레임 간격)
+        page.wait_for_timeout(1200)   # 폭발 파티클이 가라앉은 뒤 측정
+        page.evaluate("window.__FRAMES = []; window.__REC = true")
+        page.wait_for_timeout(2500)
+        frames = page.evaluate("window.__FRAMES.slice()")
+        page.evaluate("window.__REC = false")
+        frames = sorted(x for x in frames if x > 0)
+        perf = {'fps': 0, 'median': 0, 'p95': 0, 'scale': page.evaluate('__GTA.getScale()')}
+        if frames:
+            n = len(frames)
+            perf['fps'] = 1000 / (sum(frames) / n)
+            perf['median'] = frames[n // 2]
+            perf['p95'] = frames[min(n - 1, int(n * 0.95))]
+        print('  성능: ' + json.dumps({k: round(v, 1) for k, v in perf.items()}))
+        # 60fps 판정은 중앙 프레임 간격으로 본다 (헤드리스 소프트웨어 렌더에서는 간헐적 강하가 섞인다)
+        check(perf['median'] <= 18 and perf['fps'] > 35, '60fps 프레임 유지',
+              'median %.1fms (%.1f fps) / p95 %.1fms / scale %.2f' % (perf['median'], perf['fps'], perf['p95'], perf['scale']))
 
         # HUD 스냅샷 텍스트
         hud = page.evaluate('''() => ({

@@ -25,7 +25,8 @@
       life: opts.life || 0.5, maxLife: opts.life || 0.5,
       size: opts.size || 4, color: opts.color || '#fff',
       rot: opts.rot || 0, spin: opts.spin || 0, grow: opts.grow || 0,
-      drag: opts.drag == null ? 2.4 : opts.drag
+      drag: opts.drag == null ? 2.4 : opts.drag,
+      text: opts.text || '', thick: opts.thick || 0
     });
   }
 
@@ -138,8 +139,28 @@
     v.x += v.vx * dt;
     v.y += v.vy * dt;
 
+
     v.speed = vf;
     v.lateral = vs;
+
+    // ── 렌더용 차량 상태 (브레이크등 · 후진등 · 가속 배기)
+    v.brakeVis = brake ? 1 : 0;
+    v.revVis = throttle < -0.05 ? 1 : 0;
+    v.throttleVis = throttle;
+    if (throttle > 0.25 && Math.abs(vf) > 40 && !v.burning) {
+      v.exTimer = (v.exTimer || 0) - dt;
+      if (v.exTimer <= 0) {
+        v.exTimer = v.driver === 'player' ? 0.05 : 0.13;
+        const hh = v.h / 2, hw = v.w / 2;
+        const backX = v.x - c2 * (hh + 1), backY = v.y - s2 * (hh + 1);
+        const side = (Math.random() < 0.5 ? -1 : 1) * hw * 0.55;
+        fx(state, 'exhaust', backX - s2 * side, backY + c2 * side, {
+          vx: -c2 * rand(50, 140) + rand(-24, 24), vy: -s2 * rand(50, 140) + rand(-24, 24),
+          life: rand(0.12, 0.32), size: rand(2.2, 5), grow: 16,
+          color: Math.random() < 0.32 ? '#8fd8ff' : '#ffb45a'
+        });
+      }
+    }
 
     // 스키드 마크 / 연기
     const slipping = Math.abs(vs) > 46 && Math.abs(vf) > 46;
@@ -156,8 +177,15 @@
           life: rand(0.5, 1.0), size: rand(6, 12), color: 'rgba(220,220,230,0.5)', grow: 22
         });
       }
+      // 드리프트 네온 텍스트 (플레이어 · 끊지 않고 한 번)
+      v.drift = (v.drift || 0) + dt;
+      if (v.driver === 'player' && v.drift > 0.55 && state.time - (v.lastDriftText || -9) > 2.4) {
+        v.lastDriftText = state.time;
+        fx(state, 'float', v.x, v.y - 40, { life: 1.1, size: 16, color: '#ffd166', text: 'DRIFT!', kind: 'combo' });
+      }
     } else {
       v.skid = Math.max(0, (v.skid || 0) - dt * 1.6);
+      v.drift = 0;
     }
 
     // 건물 충돌
@@ -219,11 +247,22 @@
   function explode(state, x, y, radius, power, byPlayer) {
     state.stats.explosions++;
     state.messages.push({ type: 'explosion' });
-    state.camera.shake = Math.min(26, state.camera.shake + 18);
-    burst(state, x, y, 26, 'fire', { color: '#ffb03a', spdMin: 40, spdMax: 320, lifeMin: 0.25, lifeMax: 0.8, sizeMin: 6, sizeMax: 18 });
+    state.camera.shake = Math.min(30, state.camera.shake + 22);
+    burst(state, x, y, 30, 'fire', { color: '#ffb03a', spdMin: 40, spdMax: 320, lifeMin: 0.3, lifeMax: 0.9, sizeMin: 8, sizeMax: 24 });
     burst(state, x, y, 18, 'spark', { color: '#fff3a0', spdMin: 80, spdMax: 420, lifeMin: 0.2, lifeMax: 0.6, sizeMin: 2, sizeMax: 4 });
-    burst(state, x, y, 16, 'smoke', { color: 'rgba(70,70,80,0.7)', spdMin: 20, spdMax: 130, lifeMin: 0.9, lifeMax: 1.8, sizeMin: 14, sizeMax: 30 });
-    fx(state, 'ring', x, y, { life: 0.5, size: radius, color: '#ffd08a', grow: radius * 0.6 });
+    burst(state, x, y, 16, 'smoke', { color: 'rgba(112,116,132,0.5)', spdMin: 20, spdMax: 130, lifeMin: 0.8, lifeMax: 1.6, sizeMin: 10, sizeMax: 22 });
+    // 다단계 화염 + 충격파 링 + 섬광
+    burst(state, x, y, 14, 'fire', { color: '#ff5a2d', spdMin: 10, spdMax: 90, lifeMin: 0.5, lifeMax: 1.2, sizeMin: 12, sizeMax: 26 });
+    fx(state, 'flash', x, y, { life: 0.2, size: radius * 1.7, color: '#fff4d6' });
+    fx(state, 'ring', x, y, { life: 0.22, size: radius * 0.25, color: '#ffffff', grow: radius * 1.5, thick: 9 });
+    fx(state, 'ring', x, y, { life: 0.4, size: radius * 0.7, color: '#ffd08a', grow: radius * 0.4, thick: 5 });
+    fx(state, 'ring', x, y, { life: 0.62, size: radius * 0.35, color: '#ff7a3d', grow: radius * 0.7, thick: 3 });
+    // 아스팔트 그을린 자국
+    state.scorches.push({
+      x, y, r: radius * 0.48 + rand(0, 14), seed: Math.floor(rand(0, 9999)),
+      life: 30, maxLife: 30, rot: rand(0, TAU)
+    });
+    if (state.scorches.length > 28) state.scorches.shift();
 
     for (let i = 0; i < state.vehicles.length; i++) {
       const v = state.vehicles[i];
@@ -344,8 +383,13 @@
     state.money += gain;
     state.score += base;
     fx(state, 'float', state.player.x, state.player.y - 22, {
-      life: 0.9, size: 13, color: '#8ef58a', text: '+$' + gain + (state.combo.mult > 1 ? ' x' + state.combo.mult : '')
+      life: 1.0, size: 15, color: '#8ef58a', text: '+$' + gain
     });
+    if (state.combo.mult > 1) {
+      fx(state, 'float', state.player.x + rand(-8, 8), state.player.y - 44, {
+        life: 1.15, size: 17, color: '#ff3ea5', text: 'x' + state.combo.mult + ' COMBO!'
+      });
+    }
   }
 
   /* ───────────────────────── 수배(WANTED) ───────────────────────── */
@@ -559,7 +603,18 @@
       x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
       life: w.explosive ? 1.6 : 1.1, dmg: w.dmg, owner, explosive: !!w.explosive, weapon, angle: a
     });
-    // 총구 화염
+    // 총구 화염 · 탄피
+    fx(state, 'muzzle', x, y, {
+      life: weapon === 'smg' ? 0.05 : 0.08, size: weapon === 'rocket' ? 26 : weapon === 'smg' ? 13 : 18,
+      color: weapon === 'rocket' ? '#ffb26a' : '#fff0b0', rot: a
+    });
+    if (owner === 'player') {
+      fx(state, 'casing', x, y, {
+        vx: Math.cos(a + 2.1) * rand(70, 130), vy: Math.sin(a + 2.1) * rand(70, 130),
+        life: rand(0.45, 0.75), size: 2.6, color: '#ffcf7a', rot: a, spin: rand(-16, 16)
+      });
+    }
+    // 탄환 궤적용 짧은 잔상
     fx(state, 'spark', x, y, { vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, life: 0.08, size: 5, color: '#ffe9a0' });
     state.messages.push({ type: 'shot', weapon });
   }
@@ -1211,6 +1266,7 @@
       }
       addEvent(state, '정비소 — 수배 해제 & 차량 수리 완료', 'info');
       for (let i = 0; i < 3; i++) fx(state, 'ring', veh ? veh.x : p.x, veh ? veh.y : p.y, { life: 0.5 + i * 0.15, size: 40 + i * 22, color: '#39f5ff', grow: 40 });
+      fx(state, 'float', (veh ? veh.x : p.x), (veh ? veh.y : p.y) - 46, { life: 1.4, size: 20, color: '#39f5ff', text: 'SPRAYED!' });
       state.messages.push({ type: 'spray' });
       // 주변 경찰 해산
       for (let i = 0; i < state.vehicles.length; i++) {
@@ -1239,6 +1295,13 @@
     for (let i = marks.length - 1; i >= 0; i--) {
       marks[i].life -= dt;
       if (marks[i].life <= 0) marks.splice(i, 1);
+    }
+    const scorches = state.scorches;
+    if (scorches) {
+      for (let i = scorches.length - 1; i >= 0; i--) {
+        scorches[i].life -= dt;
+        if (scorches[i].life <= 0) scorches.splice(i, 1);
+      }
     }
   }
 
