@@ -2241,11 +2241,11 @@
       if (s.x < view.x0 - 100 || s.x > view.x1 + 100 || s.y < view.y0 - 100 || s.y > view.y1 + 100) continue;
       const a = clamp(s.life / s.maxLife, 0, 1);
       const k = 0.45 + a * 0.55;
-      ctx.fillStyle = 'rgba(7,7,9,' + 0.62 * k + ')';
+      ctx.fillStyle = 'rgba(9,9,12,' + 0.5 * k + ')';
       ctx.beginPath();
       ctx.ellipse(s.x, s.y, s.r, s.r * 0.74, s.rot, 0, TAU);
       ctx.fill();
-      ctx.fillStyle = 'rgba(4,4,6,' + 0.5 * k + ')';
+      ctx.fillStyle = 'rgba(6,6,8,' + 0.32 * k + ')';
       ctx.beginPath();
       ctx.ellipse(s.x + s.r * 0.16, s.y - s.r * 0.12, s.r * 0.62, s.r * 0.46, -s.rot, 0, TAU);
       ctx.fill();
