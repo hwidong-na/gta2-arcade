@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="description" content="NEON CITY RUN — GTA2 감성의 탑다운 네온 아케이드. 차를 뺏고, 경찰을 따돌리고, 도시를 털어라.">
+<title>NEON CITY RUN · 탑다운 네온 아케이드</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="게임 화면"></canvas>
+<div id="scanlines" aria-hidden="true"></div>
+
+<!-- ───────── HUD ───────── -->
+<div id="hud">
+  <div class="hud-top-left">
+    <div id="hud-money" class="money">$0</div>
+    <div id="hud-stars" class="stars stars-0">☆☆☆☆</div>
+    <div id="hud-combo" class="combo">COMBO x2</div>
+    <div id="hud-district" class="district">네온 하버 1</div>
+  </div>
+
+  <div class="hud-top-right">
+    <div class="bars">
+      <div class="bar"><span class="bar-label">HP</span><div class="bar-track"><div id="bar-hp" class="bar-fill"></div></div></div>
+      <div class="bar"><span class="bar-label">AP</span><div class="bar-track"><div id="bar-ap" class="bar-fill ap"></div></div></div>
+    </div>
+    <div id="hud-weapon" class="weapon">권총 · 60</div>
+    <div id="hud-speed" class="speed">도보</div>
+    <div class="sys">
+      <span id="hud-fps" class="fps">60 FPS</span>
+      <button id="btn-mute" class="chip" title="소리 켜기/끄기 (M)">🔊</button>
+      <button id="btn-touch" class="chip" title="터치 조작 켜기/끄기">터치</button>
+    </div>
+  </div>
+
+  <div id="log" class="log"></div>
+
+  <div class="mini-wrap">
+    <canvas id="minimap"></canvas>
+    <div class="mini-label">MINIMAP</div>
+  </div>
+
+  <div class="help">
+    <b>WASD</b> 이동/운전 · <b>E</b> 탑승·하차 · <b>Space</b> 사격/핸드브레이크 · <b>Shift</b> 사격 · <b>Q</b> 무기 · <b>M</b> 소리 · <b>P</b> 일시정지
+  </div>
+</div>
+
+<!-- ───────── 터치 조작 ───────── -->
+<div id="touch">
+  <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
+  <div class="touch-buttons">
+    <button id="btn-brake" class="tbtn brake">DRIFT</button>
+    <button id="btn-enter" class="tbtn enter">E</button>
+    <button id="btn-fire" class="tbtn fire">FIRE</button>
+  </div>
+</div>
+
+<!-- ───────── 시작 화면 ───────── -->
+<div id="start" class="start">
+  <div class="start-card">
+    <div class="kicker">TOP-DOWN NEON ARCADE</div>
+    <h1>NEON<span>CITY</span>RUN</h1>
+    <p class="tag">차를 뺏고, 경찰을 따돌리고, 도시를 털어라.</p>
+    <div class="keys">
+      <div><kbd>WASD</kbd><span>이동 / 운전</span></div>
+      <div><kbd>E</kbd><span>차 탑승 · 하차(뺏기)</span></div>
+      <div><kbd>SPACE</kbd><span>사격 / 핸드브레이크(드리프트)</span></div>
+      <div><kbd>SHIFT</kbd> <kbd>CLICK</kbd><span>사격 (드라이브바이)</span></div>
+      <div><kbd>PAY'N'SPRAY</kbd><span>수배 즉시 해제 + 차량 수리</span></div>
+    </div>
+    <button id="btn-play" class="play">PRESS ANY KEY</button>
+    <p class="fine">모바일: 자동으로 터치 조작이 켜집니다 · 우측 상단 <b>터치</b> 버튼으로 전환</p>
+  </div>
+</div>
+
+<div id="pause" class="pause hidden">
+  <div>PAUSED</div>
+  <small>P 또는 ESC 로 계속</small>
+</div>
+
+<script src="core.js"></script>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

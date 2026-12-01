@@ -1,0 +1,18 @@
+# 의존성/빌드 산출물
+node_modules/
+dist/
+build/
+
+# 로컬 도구
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+
+# 테스트 부산물
+tests/__pycache__/
+screenshots/
