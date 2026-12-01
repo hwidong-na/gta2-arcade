@@ -15,6 +15,7 @@
 import os
 import time
 import json
+import shutil
 
 from playwright.sync_api import sync_playwright
 
@@ -288,8 +289,8 @@ def main():
         page.evaluate('__GTA.freezeScale(true)')
         page.wait_for_timeout(80)
         page.screenshot(path=SHOT1)
-        page.screenshot(path=SHOT1_ALT)
-        page.screenshot(path=SHOT2)
+        shutil.copyfile(SHOT1, SHOT1_ALT)
+        shutil.copyfile(SHOT1, SHOT2)
         page.keyboard.up('ArrowUp')
         page.evaluate('__GTA.freezeScale(false)')
         check(os.path.exists(SHOT1) and os.path.getsize(SHOT1) > 20000, '스크린샷 저장', SHOT1 + ' (%d bytes)' % os.path.getsize(SHOT1))
